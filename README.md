@@ -88,6 +88,19 @@ Axios.
 
 ## Running it locally
 
+### Deploying to Render
+
+The root `render.yaml` Blueprint deploys the frontend and API together, along
+with PostgreSQL and Redis. To deploy:
+
+1. Open [Deploy to Render](https://render.com/deploy?repo=https://github.com/239y1a0515-boop/EventSeatBooking).
+2. Connect your GitHub account and authorize Render to read this repository.
+3. Review the Blueprint and choose **Apply**.
+
+The free plan is intended for demos: the web service spins down when idle,
+free Redis data is not persisted, and the free PostgreSQL database expires
+after 30 days. Upgrade the database before expiry if you need to keep bookings.
+
 ### Option A — Docker Compose (fastest)
 
 ```bash

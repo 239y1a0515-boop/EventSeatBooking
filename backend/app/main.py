@@ -1,8 +1,10 @@
 import asyncio
 import contextlib
+from pathlib import Path
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 
 from app.config import settings
 from app.database import Base, engine
@@ -25,10 +27,15 @@ app.include_router(events.router)
 app.include_router(seats.router)
 app.include_router(bookings.router)
 
+static_dir = Path(__file__).resolve().parent.parent / "static"
 
 @app.get("/health")
 def health():
     return {"status": "ok"}
+
+
+if static_dir.is_dir():
+    app.mount("/", StaticFiles(directory=static_dir, html=True), name="frontend")
 
 
 async def expired_lock_listener():
