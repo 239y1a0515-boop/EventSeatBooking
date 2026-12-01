@@ -14,6 +14,10 @@ Base.metadata.create_all(bind=engine)
 def seed():
     db = SessionLocal()
     try:
+        if db.query(models.Event).count() > 0:
+            print("Events already exist, skipping seed.")
+            return
+
         events_data = [
             {"name": "Coldplay Live in Concert", "venue": "DY Patil Stadium, Mumbai",
              "rows": 6, "cols": 10, "price": 2499.00,

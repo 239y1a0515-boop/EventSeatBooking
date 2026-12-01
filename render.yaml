@@ -26,6 +26,8 @@ services:
         value: "120"
       - key: SEAT_LOCK_TTL_SECONDS
         value: "300"
+      - key: SEED_DEMO_DATA
+        value: "true"
 
   - type: keyvalue
     name: eventseatbooking-redis

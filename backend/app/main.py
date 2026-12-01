@@ -76,6 +76,10 @@ async def expired_lock_listener():
 @app.on_event("startup")
 async def on_startup():
     Base.metadata.create_all(bind=engine)
+    if settings.SEED_DEMO_DATA:
+        from app.seed import seed
+
+        seed()
     app.state.expiry_task = asyncio.create_task(expired_lock_listener())
 
 

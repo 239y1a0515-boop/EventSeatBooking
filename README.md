@@ -100,6 +100,8 @@ with PostgreSQL and Redis. To deploy:
 The free plan is intended for demos: the web service spins down when idle,
 free Redis data is not persisted, and the free PostgreSQL database expires
 after 30 days. Upgrade the database before expiry if you need to keep bookings.
+The Render deployment seeds the eight demo events automatically when its
+database is empty.
 
 ### Option A — Docker Compose (fastest)
 
