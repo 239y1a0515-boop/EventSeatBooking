@@ -19,26 +19,26 @@ function getEventArtwork(name: string): EventArtwork {
   const eventName = name.toLowerCase();
 
   if (eventName.includes("comedy") || eventName.includes("stand-up")) {
-    return { src: "/events/comedy.jpg", alt: "Comedian performing on stage" };
+    return { src: "/assets/events/comedy.jpg", alt: "Comedian performing on stage" };
   }
   if (eventName.includes("food")) {
-    return { src: "/events/food-festival.jpg", alt: "Food festival dishes ready to enjoy" };
+    return { src: "/assets/events/food-festival.jpg", alt: "Food festival dishes ready to enjoy" };
   }
   if (eventName.includes("tech") || eventName.includes("conference")) {
-    return { src: "/events/tech-conference.jpg", alt: "Audience attending a technology conference" };
+    return { src: "/assets/events/tech-conference.jpg", alt: "Audience attending a technology conference" };
   }
   if (eventName.includes("kabaddi") || eventName.includes("sport")) {
-    return { src: "/events/sports.jpg", alt: "Sports action in a packed stadium" };
+    return { src: "/assets/events/sports.jpg", alt: "Sports action in a packed stadium" };
   }
   if (eventName.includes("workshop")) {
-    return { src: "/events/workshop.jpg", alt: "People collaborating in a workshop" };
+    return { src: "/assets/events/workshop.jpg", alt: "People collaborating in a workshop" };
   }
   if (eventName.includes("college")) {
-    return { src: "/events/college-fest.jpg", alt: "College festival crowd celebrating under confetti" };
+    return { src: "/assets/events/college-fest.jpg", alt: "College festival crowd celebrating under confetti" };
   }
   if (eventName.includes("cultural") || eventName.includes("dance")) {
     return {
-      src: "/events/cultural-dance.jpg",
+      src: "/assets/events/cultural-dance.jpg",
       alt: "Bharatanatyam dancer performing on stage",
       credit: {
         href: "https://commons.wikimedia.org/wiki/File:Bharata_Natyam_Performance_DS.jpg",
@@ -47,15 +47,15 @@ function getEventArtwork(name: string): EventArtwork {
     };
   }
   if (eventName.includes("theater") || eventName.includes("theatre")) {
-    return { src: "/events/theater.jpg", alt: "Theater performers on a dramatic stage" };
+    return { src: "/assets/events/theater.jpg", alt: "Theater performers on a dramatic stage" };
   }
   if (eventName.includes("sunburn")) {
-    return { src: "/events/concert-sunburn.jpg", alt: "Live DJ concert with a cheering crowd" };
+    return { src: "/assets/events/concert-sunburn.jpg", alt: "Live DJ concert with a cheering crowd" };
   }
   if (eventName.includes("indie")) {
-    return { src: "/events/concert-indie.jpg", alt: "Indie music concert beneath glowing stage lights" };
+    return { src: "/assets/events/concert-indie.jpg", alt: "Indie music concert beneath glowing stage lights" };
   }
-  return { src: "/events/concert-coldplay.jpg", alt: "Live music performance with a concert crowd" };
+  return { src: "/assets/events/concert-coldplay.jpg", alt: "Live music performance with a concert crowd" };
 }
 
 export default function Events() {
