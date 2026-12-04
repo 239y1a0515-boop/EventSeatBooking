@@ -15,9 +15,30 @@ export default function Navbar() {
           <span>SeatBooker</span>
         </Link>
 
-        <div className="flex items-center gap-2 text-sm">
+        <div className="flex max-w-[190px] flex-wrap items-center justify-end gap-1 text-xs sm:max-w-none sm:gap-2 sm:text-sm">
           {user ? (
             <>
+              {(user.role === "organiser" || user.is_admin) ? (
+                <Link
+                  to="/organiser/dashboard"
+                  className="rounded-lg px-3 py-2 font-semibold text-slate-300 hover:bg-slate-800 hover:text-white"
+                >
+                  Organiser dashboard
+                </Link>
+              ) : (
+                <Link
+                  to="/organiser/register"
+                  className="rounded-lg px-2 py-2 font-semibold text-slate-300 hover:bg-slate-800 hover:text-white sm:px-3"
+                >
+                  Become an organiser
+                </Link>
+              )}
+              <Link
+                to="/my-bookings"
+                className="rounded-lg px-3 py-2 font-semibold text-slate-300 hover:bg-slate-800 hover:text-white"
+              >
+                My bookings
+              </Link>
               <span className="hidden rounded-full border border-slate-700 px-3 py-1.5 text-slate-300 sm:block">
                 Hi, {user.name}
               </span>
@@ -37,10 +58,22 @@ export default function Navbar() {
                 Login
               </Link>
               <Link
+                to="/organiser/login"
+                className="rounded-lg px-2 py-2 font-semibold text-slate-300 hover:text-white sm:px-3"
+              >
+                Organiser login
+              </Link>
+              <Link
                 to="/register"
                 className="rounded-lg bg-violet-500 px-4 py-2 font-bold text-white shadow-lg shadow-violet-500/20 hover:bg-violet-400"
               >
                 Sign up
+              </Link>
+              <Link
+                to="/organiser/register"
+                className="rounded-lg border border-slate-700 px-2 py-2 font-semibold text-slate-200 hover:bg-slate-800 sm:px-3"
+              >
+                Organiser signup
               </Link>
             </>
           )}

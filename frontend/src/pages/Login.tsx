@@ -2,7 +2,7 @@ import { FormEvent, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 
-export default function Login() {
+export default function Login({ organiser = false }: { organiser?: boolean }) {
   const { login } = useAuth();
   const navigate = useNavigate();
   const [email, setEmail] = useState("");
@@ -15,10 +15,14 @@ export default function Login() {
     setError(null);
     setSubmitting(true);
     try {
-      await login(email, password);
-      navigate("/");
+      await login(email, password, organiser ? "organiser" : "user");
+      navigate(organiser ? "/organiser/dashboard" : "/");
     } catch {
-      setError("Invalid email or password.");
+      setError(
+        organiser
+          ? "Invalid credentials or this account is not an organiser."
+          : "Invalid email or password.",
+      );
     } finally {
       setSubmitting(false);
     }
@@ -29,8 +33,14 @@ export default function Login() {
       <div className="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-7 shadow-2xl shadow-slate-900/10 sm:p-9">
       <div className="mb-7">
         <span className="text-3xl">🎟️</span>
-        <h1 className="mt-3 text-3xl font-black tracking-tight">Welcome back</h1>
-        <p className="mt-2 text-sm text-slate-500">Log in to hold seats and manage bookings.</p>
+        <h1 className="mt-3 text-3xl font-black tracking-tight">
+          {organiser ? "Organiser login" : "Welcome back"}
+        </h1>
+        <p className="mt-2 text-sm text-slate-500">
+          {organiser
+            ? "Sign in to create and manage your events."
+            : "Log in to hold seats and manage bookings."}
+        </p>
       </div>
       <form onSubmit={handleSubmit} className="space-y-4">
         <input
@@ -55,11 +65,15 @@ export default function Login() {
           disabled={submitting}
           className="w-full rounded-xl bg-violet-600 py-3 text-sm font-bold text-white shadow-lg shadow-violet-600/20 hover:bg-violet-500 disabled:opacity-50"
         >
-          {submitting ? "Logging in..." : "Log in"}
+          {submitting ? "Logging in..." : organiser ? "Organiser log in" : "Log in"}
         </button>
       </form>
       <p className="mt-5 text-center text-sm text-slate-500">
-        No account? <Link to="/register" className="font-bold text-violet-700 hover:text-violet-500">Sign up</Link>
+        {organiser ? (
+          <>Need an organiser account? <Link to="/organiser/register" className="font-bold text-violet-700 hover:text-violet-500">Register as organiser</Link></>
+        ) : (
+          <>No account? <Link to="/register" className="font-bold text-violet-700 hover:text-violet-500">Sign up</Link></>
+        )}
       </p>
       </div>
     </main>

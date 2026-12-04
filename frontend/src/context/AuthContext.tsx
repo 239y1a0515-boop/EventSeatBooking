@@ -2,11 +2,18 @@ import React, { createContext, useContext, useEffect, useState } from "react";
 import api from "../api/client";
 import type { User } from "../types";
 
+type AccountType = "user" | "organiser";
+
 interface AuthContextValue {
   user: User | null;
   loading: boolean;
-  login: (email: string, password: string) => Promise<void>;
-  register: (name: string, email: string, password: string) => Promise<void>;
+  login: (email: string, password: string, accountType?: AccountType) => Promise<void>;
+  register: (
+    name: string,
+    email: string,
+    password: string,
+    accountType?: AccountType,
+  ) => Promise<void>;
   logout: () => void;
 }
 
@@ -29,11 +36,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       .finally(() => setLoading(false));
   }, []);
 
-  async function login(email: string, password: string) {
+  async function login(email: string, password: string, accountType: AccountType = "user") {
     const form = new URLSearchParams();
     form.set("username", email);
     form.set("password", password);
-    const res = await api.post("/auth/login", form, {
+    const loginPath = accountType === "organiser" ? "/auth/organiser/login" : "/auth/login";
+    const res = await api.post(loginPath, form, {
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
     });
     localStorage.setItem("access_token", res.data.access_token);
@@ -41,9 +49,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setUser(me.data);
   }
 
-  async function register(name: string, email: string, password: string) {
-    await api.post("/auth/register", { name, email, password });
-    await login(email, password);
+  async function register(
+    name: string,
+    email: string,
+    password: string,
+    accountType: AccountType = "user",
+  ) {
+    const registerPath =
+      accountType === "organiser" ? "/auth/organiser/register" : "/auth/register";
+    await api.post(registerPath, { name, email, password });
+    await login(email, password, accountType);
   }
 
   function logout() {

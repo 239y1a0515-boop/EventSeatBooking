@@ -5,10 +5,11 @@ something to show immediately after setup.
 """
 import datetime
 
-from app.database import Base, engine, SessionLocal
+from app.database import Base, engine, SessionLocal, ensure_schema
 from app import models
 
 Base.metadata.create_all(bind=engine)
+ensure_schema()
 
 
 def seed():
@@ -50,7 +51,11 @@ def seed():
             if existing:
                 continue
 
-            event = models.Event(**data)
+            event = models.Event(
+                **data,
+                capacity=data["rows"] * data["cols"],
+                description="",
+            )
             db.add(event)
             db.flush()  # get event.id before creating seats
 

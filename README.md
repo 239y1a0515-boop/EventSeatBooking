@@ -3,7 +3,8 @@
 A full-stack event ticketing system where multiple users can browse a seat
 map and book seats in real time — without ever double-booking the same
 seat, even under concurrent requests. Includes role-based access control:
-regular users book seats, admins manage the event catalog.
+regular users book seats, organisers create and manage their own events, and
+admins retain system-wide event management.
 
 Built end-to-end in **Python (FastAPI) + React/TypeScript**, with a focus
 on solving the concurrency-control problem correctly rather than just the
@@ -11,39 +12,26 @@ CRUD surface.
 
 ## The core problem this solves
 
-When two users click the same seat at nearly the same instant, only one of
-them should get it — and the loser should get a clear, immediate error
-instead of a broken booking. This is a classic race condition, and it's
-solved here with **two independent layers of protection**:
+When users select the same seat concurrently, only one hold can succeed.
+The API locks selected seat rows in PostgreSQL before checking inventory,
+so simultaneous requests cannot oversell seats. Users can hold 1-N seats
+for **2 minutes**; a background expiry worker releases abandoned seats.
+Confirmation accepts an idempotency key, so retrying the same request
+returns the original booking instead of creating duplicates.
 
-1. **Redis distributed lock** — `SET key value NX EX 300` is atomic at the
-   Redis level, so only one request can ever "win" a seat hold. The hold
-   lasts 5 minutes, giving the user time to complete checkout before the
-   seat is released back to everyone else.
-2. **PostgreSQL unique constraint** — as a defense-in-depth backstop, the
-   `bookings` table has a `UNIQUE` constraint on `seat_id`. Even in an
-   extreme edge case where two requests both believed they held a valid
-   lock, the database itself physically cannot store two confirmed
-   bookings for the same seat — the second insert fails with an
-   `IntegrityError`, which the API turns into a clean `409 Conflict`.
-
-On top of that, a **WebSocket connection per event** pushes `seat_locked`,
-`seat_released`, and `seat_booked` events to every connected client
-instantly, so everyone's seat map updates live without polling. A
-background Redis keyspace-notification listener also detects when a hold
-**expires naturally** (user walks away) and broadcasts the seat becoming
-available again.
+A **WebSocket connection per event** pushes `seat_locked`, `seat_released`,
+and `seat_booked` updates to connected seat maps. Event cards also refresh
+availability periodically.
 
 ## Roles
 
-- **Regular user:** register, log in, browse events, lock and book seats.
-- **Admin:** everything a regular user can do, plus create events (the
-  full seat grid is auto-generated based on rows/seats-per-row), update
-  event details, and delete events. Admin status isn't self-service by
-  design — there's no signup checkbox for it — it's granted via a
-  one-off script (`app/promote_admin.py`) so it stays an intentional,
-  backend-controlled action rather than something any user can flip on
-  themselves.
+- **Regular user:** register, log in, browse availability, hold multiple
+  seats, confirm or cancel bookings, and review booking history.
+- **Organiser:** register or log in using the separate organiser options,
+  create events with a description, date, and fixed capacity, and edit or
+  delete events they own.
+- **Admin:** system-wide event management. Admin status isn't self-service;
+  it is granted with `app/promote_admin.py`.
 
 ## Tech stack
 
@@ -61,25 +49,28 @@ Axios.
 .
 ├── backend/
 │   ├── app/
-│   │   ├── main.py            # app entrypoint, CORS, startup, lock-expiry listener
-│   │   ├── models.py          # SQLAlchemy models (User w/ is_admin, Event, Seat, Booking)
+│   │   ├── main.py            # app entrypoint, CORS, startup, hold-expiry worker
+│   │   ├── models.py          # SQLAlchemy models (User, Event, Seat, Reservation)
+│   │   ├── reservations.py    # Seat locking, hold expiry, and availability
 │   │   ├── schemas.py         # Pydantic request/response schemas
-│   │   ├── auth.py            # JWT + bcrypt hashing + admin-check dependency
-│   │   ├── redis_client.py    # Redis connection + lock key helper
+│   │   ├── auth.py            # JWT, bcrypt, and role-check dependencies
+│   │   ├── redis_client.py    # Redis utility retained from the original setup
 │   │   ├── websocket_manager.py
 │   │   ├── seed.py            # demo data seeder
 │   │   ├── promote_admin.py   # one-off script to grant a user admin rights
 │   │   └── routers/
-│   │       ├── auth.py        # /auth/register, /auth/login, /auth/me
-│   │       ├── events.py      # /events (list/get public; create/update/delete admin-only)
-│   │       ├── seats.py       # /events/{id}/seats, /seats/{id}/lock, /ws/events/{id}
-│   │       └── bookings.py    # /bookings
+│   │       ├── auth.py        # user + organiser registration/login, /auth/me
+│   │       ├── events.py      # public browse; organiser-owned event management
+│   │       ├── seats.py       # Seat maps, multi-seat holds, /ws/events/{id}
+│   │       └── bookings.py    # Confirmation, cancellation, booking history
 │   ├── requirements.txt
 │   └── Dockerfile
 ├── frontend/
 │   └── src/
-│       ├── pages/SeatMap.tsx  # the core seat-selection + booking UI
-│       ├── pages/Events.tsx   # event list + admin-only create/delete UI
+│       ├── pages/SeatMap.tsx  # multi-seat selection, hold timer, confirmation
+│       ├── pages/MyBookings.tsx
+│       ├── pages/Events.tsx   # public event list + admin controls
+│       ├── pages/OrganiserDashboard.tsx
 │       ├── context/AuthContext.tsx
 │       ├── hooks/useWebSocket.ts
 │       └── ...
@@ -135,18 +126,23 @@ npm run dev
 ```
 Visit `http://localhost:5173`.
 
-### Making yourself an admin
+### Organiser accounts and admin access
 
-Sign up normally through the frontend first, then from the `backend`
-folder (with your virtual environment active):
+Organisers can register or sign in from **Organiser signup** / **Organiser
+login** in the navigation. Their dashboard is available at
+`/organiser/dashboard`; event changes are restricted to the authenticated
+organiser who created each event.
+
+Admins can also access the organiser dashboard and manage all events.
+Promote a trusted account from the backend folder:
+
+With your virtual environment active:
 
 ```bash
 python -m app.promote_admin your-email@example.com
 ```
 
-Log out and back in on the frontend so your session picks up the updated
-role — you'll then see a **"+ Create Event"** button and **"Delete"**
-controls on the Events page that regular users don't see.
+Log out and back in so your session picks up the updated role.
 
 ## API overview
 
@@ -154,17 +150,22 @@ controls on the Events page that regular users don't see.
 |--------|--------------------------|-----------------------------------------------|---------------|
 | POST   | `/auth/register`        | Create account                                | Public        |
 | POST   | `/auth/login`            | Get JWT access token                          | Public        |
-| GET    | `/auth/me`               | Get current user (includes `is_admin`)        | Authenticated |
-| GET    | `/events`                | List events                                   | Public        |
+| POST   | `/auth/organiser/register` | Register organiser account                   | Public        |
+| POST   | `/auth/organiser/login` | Organiser-only login                          | Public        |
+| GET    | `/auth/me`               | Get current user and role                     | Authenticated |
+| GET    | `/events`                | List events and available seat counts         | Public        |
+| GET    | `/events/mine`           | List events owned by current organiser        | Organiser     |
 | GET    | `/events/{id}`           | Get one event                                 | Public        |
-| POST   | `/events`                | Create event (auto-generates its seat grid)   | Admin only    |
-| PUT    | `/events/{id}`           | Update event details                          | Admin only    |
-| DELETE | `/events/{id}`           | Delete event (cascades to its seats/bookings) | Admin only    |
+| POST   | `/events`                | Create event and fixed-capacity seat grid     | Organiser     |
+| PUT    | `/events/{id}`           | Update an owned event                         | Owner/admin   |
+| DELETE | `/events/{id}`           | Delete an owned event                         | Owner/admin   |
 | GET    | `/events/{id}/seats`     | Seat map with live status                     | Public        |
-| POST   | `/seats/{id}/lock`       | Acquire a 5-min hold on a seat                | Authenticated |
-| DELETE | `/seats/{id}/lock`       | Release your hold                             | Authenticated |
-| POST   | `/bookings`              | Confirm booking (requires active hold)        | Authenticated |
-| GET    | `/bookings/me`           | List your own bookings                        | Authenticated |
+| POST   | `/events/{id}/holds`     | Hold 1-N seats for 2 minutes                  | Authenticated |
+| DELETE | `/holds/{id}`            | Cancel your active hold                       | Authenticated |
+| POST   | `/seats/{id}/lock`       | Compatibility endpoint for a one-seat hold    | Authenticated |
+| POST   | `/bookings`              | Confirm a hold with an idempotency key        | Authenticated |
+| DELETE | `/bookings/{id}`         | Cancel your confirmed booking                 | Authenticated |
+| GET    | `/bookings/me`           | List active holds and booking history         | Authenticated |
 | WS     | `/ws/events/{id}`        | Live seat status broadcast                    | Public        |
 | GET    | `/health`                | Health check                                  | Public        |
 
@@ -174,4 +175,3 @@ controls on the Events page that regular users don't see.
 - Payment integration (Stripe, as in my other projects)
 - Alembic migrations instead of manual `ALTER TABLE` / `create_all`
 - Rate limiting on the lock endpoint to prevent hold-spam
-- A dedicated "My Bookings" page on the frontend

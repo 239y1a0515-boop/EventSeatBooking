@@ -3,6 +3,7 @@ export interface User {
   name: string;
   email: string;
   is_admin: boolean;
+  role: "user" | "organiser" | "admin";
 }
 
 export interface EventItem {
@@ -10,9 +11,25 @@ export interface EventItem {
   name: string;
   venue: string;
   event_time: string;
+  description: string;
+  organizer_id: number | null;
+  capacity: number;
   rows: number;
   cols: number;
   price: string;
+  available_seats?: number;
+}
+
+export interface Reservation {
+  id: number;
+  event_id: number;
+  event_name: string;
+  seat_ids: number[];
+  seat_labels: string[];
+  status: "held" | "confirmed" | "cancelled" | "expired";
+  created_at: string;
+  expires_at: string | null;
+  confirmed_at: string | null;
 }
 
 export type SeatStatus = "available" | "locked" | "booked";

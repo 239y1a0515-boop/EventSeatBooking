@@ -1,5 +1,6 @@
 import asyncio
 import contextlib
+import logging
 from pathlib import Path
 
 from fastapi import FastAPI
@@ -7,12 +8,13 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
 from app.config import settings
-from app.database import Base, engine
-from app.redis_client import redis_client
+from app.database import Base, SessionLocal, engine, ensure_schema
+from app.reservations import expire_stale_holds
 from app.websocket_manager import manager
 from app.routers import auth, events, seats, bookings
 
 app = FastAPI(title="Seat Booking System", version="1.0.0")
+logger = logging.getLogger(__name__)
 
 app.add_middleware(
     CORSMiddleware,
@@ -38,49 +40,33 @@ if static_dir.is_dir():
     app.mount("/", StaticFiles(directory=static_dir, html=True), name="frontend")
 
 
-async def expired_lock_listener():
-    """
-    Listens to Redis keyspace notifications for expired seat-lock keys and
-    broadcasts a `seat_released` event so every connected client sees the
-    seat go back to "available" the instant a 5-minute hold times out,
-    instead of waiting for someone to manually refresh.
-
-    Requires `notify-keyspace-events Ex` to be enabled on the Redis server
-    (see docker-compose.yml). If it isn't enabled, the app still works
-    correctly — clients simply fall back to re-fetching the seat map.
-    """
-    try:
-        redis_client.config_set("notify-keyspace-events", "Ex")
-    except Exception:
-        return
-
-    pubsub = redis_client.pubsub()
-    pubsub.psubscribe("__keyevent@0__:expired")
-
-    loop = asyncio.get_event_loop()
+async def expire_holds_worker():
     while True:
-        message = await loop.run_in_executor(None, pubsub.get_message, True, 1.0)
-        if message and message.get("type") == "pmessage":
-            expired_key: str = message["data"]
-            if expired_key.startswith("lock:seat:"):
-                seat_id = int(expired_key.split(":")[-1])
-                # We don't know the event_id from the key alone in this MVP,
-                # so we broadcast to all currently-open seat map connections.
-                for event_id in list(manager.active.keys()):
+        db = SessionLocal()
+        try:
+            released = expire_stale_holds(db)
+        except Exception:
+            logger.exception("Failed to expire stale seat holds")
+        else:
+            for event_id, seat_ids in released.items():
+                for seat_id in seat_ids:
                     await manager.broadcast(
                         event_id, {"type": "seat_released", "seat_id": seat_id}
                     )
-        await asyncio.sleep(0)
+        finally:
+            db.close()
+        await asyncio.sleep(1)
 
 
 @app.on_event("startup")
 async def on_startup():
     Base.metadata.create_all(bind=engine)
+    ensure_schema()
     if settings.SEED_DEMO_DATA:
         from app.seed import seed
 
         seed()
-    app.state.expiry_task = asyncio.create_task(expired_lock_listener())
+    app.state.expiry_task = asyncio.create_task(expire_holds_worker())
 
 
 @app.on_event("shutdown")

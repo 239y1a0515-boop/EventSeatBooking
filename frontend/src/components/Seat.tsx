@@ -3,6 +3,7 @@ import type { Seat as SeatType } from "../types";
  interface Props {
    seat: SeatType;
    onClick: (seat: SeatType) => void;
+   selected?: boolean;
  }
 
  const STATUS_STYLES: Record<string, string> = {
@@ -11,9 +12,11 @@ import type { Seat as SeatType } from "../types";
        booked: "border-slate-300 bg-slate-200 text-slate-400 cursor-not-allowed",
  };
 
-   export default function Seat({ seat, onClick }: Props) {
+   export default function Seat({ seat, onClick, selected = false }: Props) {
    const mineStyle = seat.locked_by_me
          ? "border-violet-500 bg-violet-100 text-violet-800 cursor-pointer ring-2 ring-violet-500 shadow-md"
+       : selected
+         ? "border-violet-500 bg-violet-100 text-violet-800 cursor-pointer ring-2 ring-violet-300 shadow-md"
        : STATUS_STYLES[seat.status];
 
        const disabled = seat.status === "booked" || (seat.status === "locked" && !seat.locked_by_me);

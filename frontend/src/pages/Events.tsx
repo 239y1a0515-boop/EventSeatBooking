@@ -1,4 +1,4 @@
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import api from "../api/client";
 import { useAuth } from "../context/AuthContext";
@@ -67,16 +67,23 @@ export default function Events() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  function fetchEvents() {
-    api
+  const fetchEvents = useCallback(() => {
+    return api
       .get<EventItem[]>("/events")
-      .then((res) => setEvents(res.data))
+      .then((res) => {
+        setEvents(res.data);
+        setError(null);
+      })
       .finally(() => setLoading(false));
-  }
+  }, []);
 
   useEffect(() => {
-    fetchEvents();
-  }, []);
+    fetchEvents().catch(() => setError("Could not load events."));
+    const interval = window.setInterval(() => {
+      fetchEvents().catch(() => setError("Could not refresh event availability."));
+    }, 10000);
+    return () => window.clearInterval(interval);
+  }, [fetchEvents]);
 
   async function handleCreate(e: FormEvent) {
     e.preventDefault();
@@ -146,6 +153,10 @@ export default function Events() {
             </button>
           )}
         </div>
+
+        {error && !showForm && (
+          <p role="alert" className="mt-4 text-sm text-red-600">{error}</p>
+        )}
 
         {showForm && (
           <form onSubmit={handleCreate} className="mt-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
@@ -239,6 +250,12 @@ export default function Events() {
                     <h3 className="text-lg font-black leading-tight text-slate-900 group-hover:text-violet-700">{event.name}</h3>
                     <p className="mt-2 text-sm text-slate-500">{event.venue}</p>
                     <p className="mt-1 text-xs font-medium text-slate-400">{date.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}</p>
+                    {event.description && (
+                      <p className="mt-2 line-clamp-2 text-sm text-slate-600">{event.description}</p>
+                    )}
+                    <p className="mt-2 text-xs font-semibold text-emerald-700">
+                      {event.available_seats ?? 0} of {event.capacity ?? 0} seats available
+                    </p>
                     <div className="mt-5 flex items-center justify-between border-t border-slate-100 pt-4">
                       <span className="text-xs font-semibold uppercase tracking-wide text-slate-400">From</span>
                       <span className="text-lg font-black text-slate-900">₹{Number(event.price).toLocaleString("en-IN")}</span>
