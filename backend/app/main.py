@@ -5,6 +5,7 @@ from pathlib import Path
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.config import settings
@@ -37,6 +38,19 @@ def health():
 
 
 if static_dir.is_dir():
+    @app.get("/login", include_in_schema=False)
+    @app.get("/register", include_in_schema=False)
+    @app.get("/organiser/login", include_in_schema=False)
+    @app.get("/organiser/register", include_in_schema=False)
+    @app.get("/organiser/dashboard", include_in_schema=False)
+    @app.get("/my-bookings", include_in_schema=False)
+    def serve_frontend_page():
+        return FileResponse(static_dir / "index.html")
+
+    @app.get("/event/{event_id}", include_in_schema=False)
+    def serve_frontend_event(event_id: int):
+        return FileResponse(static_dir / "index.html")
+
     app.mount("/", StaticFiles(directory=static_dir, html=True), name="frontend")
 
 

@@ -231,7 +231,7 @@ export default function Events() {
             const artwork = getEventArtwork(event.name);
             return (
               <article key={event.id} className="group overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm hover:-translate-y-1 hover:shadow-xl">
-                <Link to={`/events/${event.id}`} className="block">
+                <Link to={`/event/${event.id}`} className="block">
                   <div className="relative h-48 overflow-hidden bg-slate-900 text-white">
                     <img
                       src={artwork.src}

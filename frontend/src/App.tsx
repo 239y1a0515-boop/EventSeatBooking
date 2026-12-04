@@ -42,7 +42,7 @@ export default function App() {
           }
         />
         <Route
-          path="/events/:eventId"
+          path="/event/:eventId"
           element={
             <RequireAuth>
               <SeatMap />
